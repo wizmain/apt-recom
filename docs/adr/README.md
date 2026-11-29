@@ -33,3 +33,4 @@
 | [015](015-trade-key-official-id.md) | 거래 키를 국토부 단지 고유번호(aptSeq)로 전환 | Proposed | 2026-10-13 |
 | [017](017-inherited-mapping-physical-check.md) | 상속 매핑에도 물리 판정 적용, 이름 불일치를 보강 신호로 (ADR-015 보완) | Proposed | 2026-11-16 |
 | [018](018-rising-band-trend.md) | 오르는 단지 — 면적대·주택형 기준 변화율 사전 집계 4테이블 | Proposed | 2026-11-25 |
+| [019](019-redevelopment-zones.md) | 정비사업 구역 — 서울시·국토부 원본 출처별 스냅샷 적재, 단지와 다대다 연결 | Proposed | 2026-11-28 |
