@@ -61,6 +61,7 @@ apt-recom/                          # 워크스페이스 루트, .venv 여기에
 | **면적대 추세 집계 (수동)** | `.venv/bin/python -c "from batch.logger import setup_logger; from batch.trade.refresh_band_trend import refresh_band_trend; print(refresh_band_trend(setup_logger('band')))"` (오르는 단지, ADR-018. 거래 배치에도 포함, `sync_from_railway` 후 로컬 재생성용) |
 | **매매 거래유형(dealing_gbn) 백필 (수동)** | `.venv/bin/python -m batch.trade.backfill_dealing_gbn --target local --dry-run --sido 11,28,41 --from-ym 202507` (실행은 `--apply`, 보조 키 일 900콜·체크포인트로 이어서 실행) |
 | **과거 거래 재수집 (수동)** | `.venv/bin/python -m batch.trade.recollect_history --target local --dry-run --codes 41595,41597 --from-ym 202110 --to-ym 202512` (실행은 `--apply`, `--codes` 는 API 조회 코드 — 개편 지역은 `common_code trade_api_query_code` 참고, ADR-013 부기 2026-11-26) |
+| **정비사업 구역 적재 (수동)** | `.venv/bin/python -m batch.redevelopment.load_redevelopment --source seoul_oa22856 --file {원본} --base-date 2026-06-30 --target local --dry-run` (실행은 `--apply`, 국토부는 `--source molit_15160169`. 원본은 수동 다운로드·`reports/redevelopment/raw_*`, 검토 CSV 출력, `sync_from_railway` 후 로컬 재적재, ADR-019) |
 
 ## 데이터베이스 규칙
 - **ORM 없음**: raw SQL + psycopg2. SQLAlchemy, Alembic 사용하지 않음.
@@ -68,7 +69,7 @@ apt-recom/                          # 워크스페이스 루트, .venv 여기에
 - **파라미터**: `%s` placeholder 사용 (psycopg2 형식). `?` 사용 금지.
 - **스키마**: `web/backend/database.py`의 `create_tables()` 함수에 정의.
 - **마이그레이션**: 별도 프레임워크 없음. 스키마 변경 시 `create_tables()` 수정 + ALTER TABLE SQL 작성.
-- **주요 테이블**: apartments, facilities, apt_facility_summary, trade_history, rent_history, trade_apt_mapping, school_zones, apt_price_score, apt_safety_score, population_by_district, chat_feedback, apt_band_trend, region_band_trend, apt_band_monthly_price, apt_band_trend_excluded_key
+- **주요 테이블**: apartments, facilities, apt_facility_summary, trade_history, rent_history, trade_apt_mapping, school_zones, apt_price_score, apt_safety_score, population_by_district, chat_feedback, apt_band_trend, region_band_trend, apt_band_monthly_price, apt_band_trend_excluded_key, redevelopment_zone, redevelopment_zone_apartment
 
 ## 데이터베이스 설계 원칙
 

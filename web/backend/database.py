@@ -864,6 +864,75 @@ def create_tables(conn) -> None:
              '지하철역까지 걸어서 가기 좋은 거리예요', 4)
         ON CONFLICT (group_id, code) DO NOTHING;
 
+        -- 정비사업 구역 (ADR-019). batch/redevelopment/load_redevelopment.py 가 원본 파일(서울 OA-22856 분기,
+        -- 국토부 15160169 연간)을 출처별 스냅샷으로 적재한다. 비즈니스 키 = (source, source_zone_key).
+        -- 단계별 일자·기존 가구수는 서울 출처만 채운다(국토부 원본에 없음 — 보충 프로세스 없음, NULL 유지).
+        CREATE TABLE IF NOT EXISTS redevelopment_zone (
+            id SERIAL PRIMARY KEY,
+            source TEXT NOT NULL,
+            source_zone_key TEXT NOT NULL,
+            sigungu_code TEXT NOT NULL,
+            zone_name TEXT NOT NULL,
+            business_type_code TEXT NOT NULL,
+            business_type_raw TEXT NOT NULL,
+            stage_code TEXT NOT NULL,
+            stage_raw TEXT NOT NULL,
+            jibun_address TEXT,
+            road_address TEXT,
+            zone_designated_on DATE,
+            committee_on DATE,
+            association_approved_on DATE,
+            building_review_on DATE,
+            project_approved_on DATE,
+            management_disposal_on DATE,
+            relocation_started_on DATE,
+            construction_started_on DATE,
+            count_existing_households INTEGER,
+            count_planned_households INTEGER,
+            source_base_date DATE NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            UNIQUE (source, source_zone_key)
+        );
+        CREATE INDEX IF NOT EXISTS idx_redevelopment_zone_sigungu
+            ON redevelopment_zone(sigungu_code, business_type_code);
+
+        -- 정비구역 ↔ 단지(대표 PNU) 다대다. match_method: jibun_exact | jibun_main | name | manual.
+        -- manual 은 재적재해도 유지된다. apartments 는 정리 배치(purge_dead_apartments)가 지우므로 FK 대신 인덱스.
+        CREATE TABLE IF NOT EXISTS redevelopment_zone_apartment (
+            zone_id INTEGER NOT NULL REFERENCES redevelopment_zone(id) ON DELETE CASCADE,
+            pnu TEXT NOT NULL,
+            match_method TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (zone_id, pnu)
+        );
+        CREATE INDEX IF NOT EXISTS idx_redevelopment_zone_apartment_pnu
+            ON redevelopment_zone_apartment(pnu);
+
+        -- 정비사업 코드값. extra = 원본 표기 별칭('|' 구분) — 출처마다 표기가 달라 코드로 접는다.
+        -- redevelopment_source.extra = 이 출처를 쓰는 시도 코드(',' 구분). 서울은 분기·주소가 있는 서울시 출처만 쓴다.
+        INSERT INTO common_code (group_id, code, name, extra, sort_order) VALUES
+            ('redevelopment_source', 'seoul_oa22856', '서울시 도시정비사업 통계(OA-22856)', '11', 1),
+            ('redevelopment_source', 'molit_15160169', '국토교통부 전국 도시정비사업 통합 데이터(15160169)', '28,41', 2),
+            ('redevelopment_stage', 'zone_designated', '구역지정', '구역지정|2)정비구역지정', 1),
+            ('redevelopment_stage', 'committee', '추진위원회', '추진위|3)추진위구성', 2),
+            ('redevelopment_stage', 'association', '조합설립', '조합설립|4)조합설립인가|17)사업시행자지정', 3),
+            ('redevelopment_stage', 'building_review', '건축심의', '건축심의', 4),
+            ('redevelopment_stage', 'project_approval', '사업시행인가', '사업시행|5)사업시행인가', 5),
+            ('redevelopment_stage', 'management_disposal', '관리처분인가', '관리처분|6)관리처분인가', 6),
+            ('redevelopment_stage', 'construction', '착공', '착공|7)착공', 7),
+            ('redevelopment_business_type', 'rebuild_apartment', '공동주택 재건축',
+             '공동주택재건축|아파트지구재건축|3)재건축(공동주택)', 1),
+            ('redevelopment_business_type', 'rebuild_house', '단독주택 재건축',
+             '단독주택재건축|4)재건축(단독주택)', 2),
+            ('redevelopment_business_type', 'redevelop_housing', '주택정비형 재개발',
+             '주택정비형 재개발|1)재개발(주택정비)', 3),
+            ('redevelopment_business_type', 'redevelop_urban', '도시정비형 재개발',
+             '도시정비형 재개발|2)재개발(도시정비)', 4),
+            ('redevelopment_business_type', 'residential_improvement', '주거환경개선',
+             '5)주거환경개선', 5)
+        ON CONFLICT (group_id, code) DO NOTHING;
+
         -- 국토부 실거래 API 조회 코드 (ADR-013 부기, 2026-11-26 실측).
         -- 인천 개편 후 API 는 구코드(28110·28140·28260) 조회에 0건을 주고 과거 월까지
         -- 신코드로 응답한다. code = 내부 구코드, name = 쉼표 구분 API 조회 코드.
