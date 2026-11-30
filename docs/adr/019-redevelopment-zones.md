@@ -71,3 +71,18 @@
 - 가격흐름 신호: `rebuild_age` 를 "조합설립 단계 · 2024.05 인가" 같은 정비사업 신호로 구체화.
 - 검토 CSV 의 `manual` 연결, 화성효행구 등 신규 구 레지스트리 반영(ADR-013 절차).
 - 경기도 시군 단위 원본(하남시 API 등) 보강 여부 검토.
+
+## 부기 (2026-11-30) — 새 버전 감지와 Slack 알림
+
+갱신이 수동이라 잊으면 단계 정보가 낡는다(예: 관리처분 단계를 조합설립으로 표시). 다운로드·적재 자동화는 서울 파일이
+JS 로만 받히고 국토부 다운로드 주소가 버전마다 바뀌어 깨지기 쉽고, 검토 목록 확인 없이 운영 DB 에 쓰게 되므로
+**감지와 알림만 자동화**한다.
+
+- `batch/redevelopment/watch_sources.py` 가 페이지의 최신 기준일(서울: 파일명 "YY년 M월기준" 의 말일, 국토부: 카탈로그
+  JSON `alternateName` 끝 `_YYYYMMDD`)을 읽어 DB 적재 기준일(`redevelopment_zone` 출처별 최대 `source_base_date`)과 비교한다.
+  별도 상태 저장 없이 DB 가 기준이라 적재하면 알림이 멈추고, 적재 전까지는 매주 같은 알림이 다시 간다.
+- 버전 표기를 못 읽거나 페이지 조회가 실패하면 "감지 실패"로 알리고 종료 코드 1(워크플로 실패 표시).
+- `.github/workflows/redevelopment-watch.yml`: 매주 월요일 09:00 KST + 수동 실행(`always_notify` 로 연결 시험).
+  시크릿 `RAILWAY_DATABASE_URL`(읽기만)·`SLACK_WEBHOOK_URL`(Incoming Webhook). Webhook 이 없으면 알림 단계가 실패한다.
+- 감시 주소는 `batch/config.py REDEVELOPMENT_WATCH_SOURCES`. 출처를 추가하면 주소·버전 추출 함수를 함께 등록한다
+  (`common_code redevelopment_source` 에 있는데 주소가 없으면 실행이 멈춘다).

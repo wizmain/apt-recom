@@ -101,3 +101,23 @@ KOSIS_SIDO_CODES = {
 
 # 병렬 처리
 ENRICH_WORKERS = int(os.getenv("ENRICH_WORKERS", "5"))
+
+# 정비사업 원본 새 버전 감지 (ADR-019 부기, batch/redevelopment/watch_sources.py)
+# 원본은 수동 다운로드·적재다. 감시는 페이지의 최신 기준일만 읽어 DB 적재 기준일과 비교한다.
+# watch_url = 버전을 읽는 주소, download_url = 알림에 넣을 사람이 받으러 갈 페이지.
+REDEVELOPMENT_WATCH_SOURCES = {
+    "seoul_oa22856": {
+        "watch_url": "https://data.seoul.go.kr/dataList/OA-22856/F/1/datasetView.do",
+        "download_url": "https://data.seoul.go.kr/dataList/OA-22856/F/1/datasetView.do",
+    },
+    "molit_15160169": {
+        "watch_url": "https://www.data.go.kr/catalog/15160169/fileData.json",
+        "download_url": "https://www.data.go.kr/data/15160169/fileData.do",
+    },
+}
+REDEVELOPMENT_WATCH_TIMEOUT = 30
+REDEVELOPMENT_WATCH_USER_AGENT = "Mozilla/5.0 (compatible; apt-recom-watch/1.0)"
+
+# Slack Incoming Webhook (GitHub Actions 시크릿 SLACK_WEBHOOK_URL). 없으면 알림 단계가 실패한다.
+SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL", "")
+SLACK_TIMEOUT = 15
