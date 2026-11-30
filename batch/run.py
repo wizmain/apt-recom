@@ -41,11 +41,18 @@ def run_trade(args, logger, result):
         # 매 런 반복되면 수집이 예산 안에 못 들어온다는 뜻이라 요약에 남긴다.
         # 연결 불가 중단은 다르다 — 수집분은 보존하되 단계를 failed 로 올려 워크플로가
         # 실패로 끝나게 한다. 0건 적재가 success 로 묻히던 문제(2026-10-12).
+        # 지난달 전부 0건(원천 이상 의심)도 같은 이유로 failed — 호출은 전부 '성공'인데
+        # 수집 0건이 success 로 묻혔다(2026-11-28~30).
         notes = []
         if stats.aborted_unreachable:
             notes.append(
                 f"API 연결 불가 — 연속 실패 {stats.consecutive_failures}콜, "
                 f"{stats.districts_done}/{stats.districts_total} 지점 중단"
+            )
+        if stats.empty_past_months:
+            notes.append(
+                f"원천 이상 의심 — 지난달 정상 응답인데 0건 "
+                f"({', '.join(stats.empty_past_months)})"
             )
         if stats.budget_exceeded:
             notes.append(
@@ -55,7 +62,9 @@ def run_trade(args, logger, result):
             notes.append(f"실패 {stats.failed:,}콜({stats.failure_ratio:.1%})")
         result.record(
             "거래 데이터 수집",
-            "failed" if stats.aborted_unreachable else "success",
+            "failed"
+            if stats.aborted_unreachable or stats.empty_past_months
+            else "success",
             rows=len(trade_rows) + len(rent_rows),
             duration=time.time() - t0,
             error=" · ".join(notes),

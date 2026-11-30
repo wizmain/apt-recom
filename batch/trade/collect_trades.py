@@ -11,18 +11,25 @@
 연결 불가 조기 중단 (2026-10-12): 연속 실패가 COLLECT_ABORT_CONSECUTIVE_FAILURES 에
 닿으면 그 회차는 API 에 닿지 못하는 것으로 보고 접는다. 예산 초과와 같은 방식(정상
 반환)이라 부분 수집분은 보존되며, 호출부(run_trade)가 이 경우를 실패로 올려 알림을 낸다.
+
+비정상 응답 가시화 (2026-11-30): HTTP 200 이어도 정상 형식이 아닌 응답(resultCode ≠ 000,
+XML 아님)은 사유를 로그하고 실패 콜로 센다 — 위 연속 실패 중단에 그대로 이어진다. 또한
+정상 형식의 빈 결과는 호출 단위로 정상 0건과 구분되지 않으므로, 지난달 정상 응답이
+COLLECT_EMPTY_MONTH_MIN_CALLS 이상인데 0건이면 원천 이상으로 표시하고 응답 샘플을 남긴다.
+11/28~30 5회차가 호출 ~1,030건·실패 0·수집 0건으로 '성공' 처리된 사고의 재발 방지다.
 """
 
 import time
 import xml.etree.ElementTree as ET
 import requests
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from batch.config import (
     COLLECT_ABORT_CONSECUTIVE_FAILURES,
     COLLECT_BUDGET_MINUTES,
     COLLECT_DB_HEARTBEAT_SECONDS,
+    COLLECT_EMPTY_MONTH_MIN_CALLS,
     COLLECT_FAILURE_WARN_RATIO,
     COLLECT_LOOKBACK_MONTHS,
     DATA_GO_KR_API_KEY,
@@ -39,6 +46,12 @@ from batch.region_codes import api_query_codes, load_api_query_codes
 # 회전 보폭. 소수라 시군구 수와 서로소가 되기 쉬워 전 구간을 고르게 돈다.
 DISTRICT_ROTATION_STRIDE = 97
 
+# 국토부 RTMS 정상 응답의 resultCode (구 API "00", 현 API "000")
+OK_RESULT_CODES = ("00", "000")
+
+# 로그에 남기는 응답 본문 발췌 길이 — 사후 원인 판별용 증거, 로그 폭주는 막는다.
+RESPONSE_SNIPPET_CHARS = 300
+
 
 @dataclass
 class CollectStats:
@@ -52,6 +65,12 @@ class CollectStats:
     start_offset: int = 0
     consecutive_failures: int = 0
     aborted_unreachable: bool = False
+    # 월별 정상 응답 콜 수·수집 행 수 — 지난달 전부 0건(원천 이상) 판정용
+    month_ok_calls: dict = field(default_factory=dict)
+    month_rows: dict = field(default_factory=dict)
+    # 월별 첫 0건 응답 발췌 — 원천 이상 판정 시 증거로 로그한다
+    month_empty_sample: dict = field(default_factory=dict)
+    empty_past_months: list = field(default_factory=list)
 
     @property
     def failure_ratio(self) -> float:
@@ -67,6 +86,25 @@ class CollectStats:
         self.consecutive_failures += 1
         if self.consecutive_failures >= COLLECT_ABORT_CONSECUTIVE_FAILURES:
             self.aborted_unreachable = True
+
+    def record_ok_response(self, month: str, row_count: int, body: str) -> None:
+        """정상 응답 한 건의 월별 집계. 0건이면 그 달의 첫 응답 발췌를 보관한다."""
+        self.month_ok_calls[month] = self.month_ok_calls.get(month, 0) + 1
+        self.month_rows[month] = self.month_rows.get(month, 0) + row_count
+        if row_count == 0 and month not in self.month_empty_sample:
+            self.month_empty_sample[month] = _snippet(body)
+
+    def find_empty_past_months(self, months: list) -> list:
+        """지난달 이전(months[1:]) 중 정상 응답이 충분한데 0건인 달.
+
+        months 는 최신 월부터다. 이번 달(months[0])은 월초에 전 지역 0건이 정상이라 뺀다.
+        """
+        return [
+            m
+            for m in months[1:]
+            if self.month_ok_calls.get(m, 0) >= COLLECT_EMPTY_MONTH_MIN_CALLS
+            and self.month_rows.get(m, 0) == 0
+        ]
 
 
 TRADE_COL_MAP = {
@@ -182,16 +220,37 @@ def _rotation_offset(total, now=None):
     return (sequence * DISTRICT_ROTATION_STRIDE) % total
 
 
-def _parse_xml(xml_text, col_map):
+@dataclass(frozen=True)
+class ApiResponse:
+    """파싱 결과. error 가 None 이면 정상 응답이다(0건 포함)."""
+
+    rows: list
+    error: str | None = None
+
+
+def _snippet(text) -> str:
+    return " ".join(str(text).split())[:RESPONSE_SNIPPET_CHARS]
+
+
+def _error_reason(root) -> str:
+    """원천 형식(resultCode/resultMsg)과 게이트웨이 형식(errMsg/returnReasonCode) 모두."""
+    parts = [
+        f"{tag}={root.findtext(f'.//{tag}')}"
+        for tag in ("resultCode", "resultMsg", "errMsg", "returnReasonCode")
+        if root.findtext(f".//{tag}") is not None
+    ]
+    return " ".join(parts) if parts else "resultCode 없음"
+
+
+def _parse_response(xml_text, col_map) -> ApiResponse:
     if not xml_text:
-        return []
+        return ApiResponse([], "빈 응답 본문")
     try:
         root = ET.fromstring(xml_text)
     except ET.ParseError:
-        return []
-    result_code = root.findtext(".//resultCode")
-    if result_code not in ("00", "000"):
-        return []
+        return ApiResponse([], f"XML 파싱 불가: {_snippet(xml_text)}")
+    if root.findtext(".//resultCode") not in OK_RESULT_CODES:
+        return ApiResponse([], f"{_error_reason(root)} — {_snippet(xml_text)}")
     rows = []
     for item in root.findall(".//item"):
         row = {}
@@ -199,7 +258,32 @@ def _parse_xml(xml_text, col_map):
             el = item.find(tag)
             row[col] = el.text.strip() if el is not None and el.text else ""
         rows.append(row)
-    return rows
+    return ApiResponse(rows)
+
+
+def _parse_xml(xml_text, col_map):
+    """행만 반환하는 하위 호환 래퍼 — 오류 사유를 버린다.
+
+    일회성 수집 도구(initial_collect·backfill·recollect)용. 정기 수집(collect_trades)은
+    _fetch_rows 로 오류를 실패 콜로 집계한다. 도구 쪽 전환은 별도 작업.
+    """
+    return _parse_response(xml_text, col_map).rows
+
+
+def _fetch_rows(url, code, month, col_map, stats, logger):
+    """한 콜을 호출·파싱·집계한다. 실패(연결·비정상 응답)는 사유를 남기고 [] 반환."""
+    xml = _call_api(url, code, month, logger)
+    if xml is None:  # 사유는 _call_api 가 이미 로그했다
+        stats.count_call(False)
+        return []
+    resp = _parse_response(xml, col_map)
+    if resp.error:
+        logger.warning(f"비정상 응답 {code}/{month} — {resp.error}")
+        stats.count_call(False)
+        return []
+    stats.count_call(True)
+    stats.record_ok_response(month, len(resp.rows), xml)
+    return resp.rows
 
 
 def _shift_month(ym, delta):
@@ -304,18 +388,18 @@ def collect_trades(
             keepalive.ping_if_due(now_t)
 
             # 매매
-            xml = _call_api(TRADE_URL, code, month, logger)
-            stats.count_call(xml is not None)
-            trade_rows.extend(_parse_xml(xml, TRADE_COL_MAP))
+            trade_rows.extend(
+                _fetch_rows(TRADE_URL, code, month, TRADE_COL_MAP, stats, logger)
+            )
             time.sleep(DATA_GO_KR_RATE)
             if stats.aborted_unreachable:
                 _log_unreachable_abort(stats, logger)
                 break
 
             # 전월세
-            xml = _call_api(RENT_URL, code, month, logger)
-            stats.count_call(xml is not None)
-            rent_rows.extend(_parse_xml(xml, RENT_COL_MAP))
+            rent_rows.extend(
+                _fetch_rows(RENT_URL, code, month, RENT_COL_MAP, stats, logger)
+            )
             time.sleep(DATA_GO_KR_RATE)
             if stats.aborted_unreachable:
                 _log_unreachable_abort(stats, logger)
@@ -339,5 +423,11 @@ def collect_trades(
         logger.warning(
             f"수집 실패율 {stats.failure_ratio:.1%} — 실패 콜은 정상 콜보다 수십 배 비싸 "
             "예산 초과의 선행 지표입니다. API 상태를 확인하세요."
+        )
+    stats.empty_past_months = stats.find_empty_past_months(months)
+    for month in stats.empty_past_months:
+        logger.warning(
+            f"원천 이상 의심 {month} — 정상 응답 {stats.month_ok_calls[month]:,}콜인데 0건. "
+            f"응답 샘플: {stats.month_empty_sample.get(month, '')}"
         )
     return trade_rows, rent_rows, stats
