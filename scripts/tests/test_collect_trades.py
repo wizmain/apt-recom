@@ -19,10 +19,40 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from batch.config import (  # noqa: E402
     COLLECT_ABORT_CONSECUTIVE_FAILURES,
     COLLECT_BUDGET_MINUTES,
+    COLLECT_EMPTY_MONTH_MIN_CALLS,
     DATA_GO_KR_RETRIES,
     DATA_GO_KR_TIMEOUT,
 )
 from batch.trade import collect_trades as mod  # noqa: E402
+
+
+def ok_xml(n_items=1):
+    """국토부 RTMS 정상 응답 형식 — 0건도 resultCode 000 + <items/> + totalCount 0 이다(실측)."""
+    items = "".join(
+        f"<item><aptNm>단지{i}</aptNm><dealAmount>10,000</dealAmount></item>"
+        for i in range(n_items)
+    )
+    body = f"<items>{items}</items>" if n_items else "<items/>"
+    return (
+        '<?xml version="1.0" encoding="utf-8" standalone="yes"?><response><header>'
+        "<resultCode>000</resultCode><resultMsg>OK</resultMsg></header><body>"
+        f"{body}<numOfRows>10000</numOfRows><pageNo>1</pageNo>"
+        f"<totalCount>{n_items}</totalCount></body></response>"
+    )
+
+
+# data.go.kr 게이트웨이 오류 형식 (2026-11-30 러너 실측 — resultCode 요소가 없다)
+GATEWAY_ERROR_XML = (
+    '<?xml version="1.0" encoding="UTF-8"?><OpenAPI_ServiceResponse><cmmMsgHeader>'
+    "<errMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</errMsg>"
+    "<returnAuthMsg>등록되지 않은 서비스키</returnAuthMsg>"
+    "<returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+)
+
+PROVIDER_ERROR_XML = (
+    '<?xml version="1.0" encoding="utf-8"?><response><header>'
+    "<resultCode>99</resultCode><resultMsg>SERVICE ERROR</resultMsg></header></response>"
+)
 
 
 class FakeLogger:
@@ -161,16 +191,13 @@ class TestCollectBudget(unittest.TestCase):
         conn = conn or FakeConn()
 
         def fake_call(url, code, month, log, **kwargs):
-            return None if code in fail_codes else "<xml/>"
+            return None if code in fail_codes else ok_xml(1)
 
         with (
             patch.object(mod, "get_district_codes", return_value=list(codes)),
             patch.object(mod, "load_api_query_codes", return_value={}),
             patch.object(mod, "_get_collection_months", return_value=["202608"]),
             patch.object(mod, "_call_api", fake_call),
-            patch.object(
-                mod, "_parse_xml", lambda xml, cmap: [] if xml is None else [{"a": 1}]
-            ),
             patch.object(mod.time, "sleep"),
         ):
             trade_rows, rent_rows, stats = mod.collect_trades(
@@ -307,12 +334,145 @@ class TestRunTradeReportsUnreachable(unittest.TestCase):
         self.assertIn("연결 불가", step["error"])
         self.assertEqual(result.exit_code(), 1)
 
+    def test_empty_past_month_fails_the_batch(self):
+        stats = mod.CollectStats(attempted=1_000, empty_past_months=["202610"])
+        result = self._run_trade(stats)
+        step = next(s for s in result.steps if s["step"] == "거래 데이터 수집")
+        self.assertEqual(step["status"], "failed")
+        self.assertIn("202610", step["error"])
+        self.assertEqual(result.exit_code(), 1)
+
     def test_budget_exceeded_alone_stays_success(self):
         stats = mod.CollectStats(attempted=100, budget_exceeded=True)
         result = self._run_trade(stats)
         step = next(s for s in result.steps if s["step"] == "거래 데이터 수집")
         self.assertEqual(step["status"], "success")
         self.assertEqual(result.exit_code(), 0)
+
+
+class TestParseResponse(unittest.TestCase):
+    """비정상 응답이 '0건'으로 흡수되면 안 된다 (2026-11-28~30 무음 0건 5회차).
+
+    HTTP 200 이지만 정상 형식이 아닌 응답은 오류 사유와 함께 돌려줘야 호출부가 실패로
+    집계하고 로그를 남길 수 있다. 정상 0건(resultCode 000 + totalCount 0)과 구분된다.
+    """
+
+    def test_정상_응답은_행과_오류없음(self):
+        resp = mod._parse_response(ok_xml(2), mod.TRADE_COL_MAP)
+        self.assertIsNone(resp.error)
+        self.assertEqual(len(resp.rows), 2)
+        self.assertEqual(resp.rows[0]["aptNm"], "단지0")
+
+    def test_정상_0건은_오류가_아니다(self):
+        resp = mod._parse_response(ok_xml(0), mod.TRADE_COL_MAP)
+        self.assertIsNone(resp.error)
+        self.assertEqual(resp.rows, [])
+
+    def test_원천_오류코드는_코드와_메시지를_돌려준다(self):
+        resp = mod._parse_response(PROVIDER_ERROR_XML, mod.TRADE_COL_MAP)
+        self.assertEqual(resp.rows, [])
+        self.assertIn("99", resp.error)
+        self.assertIn("SERVICE ERROR", resp.error)
+
+    def test_게이트웨이_오류형식도_사유를_돌려준다(self):
+        resp = mod._parse_response(GATEWAY_ERROR_XML, mod.TRADE_COL_MAP)
+        self.assertIn("SERVICE_KEY_IS_NOT_REGISTERED_ERROR", resp.error)
+        self.assertIn("30", resp.error)
+
+    def test_XML_이_아니면_본문_앞부분을_돌려준다(self):
+        resp = mod._parse_response("<html>점검 중입니다</html", mod.TRADE_COL_MAP)
+        self.assertIn("점검 중", resp.error)
+
+    def test_본문_발췌는_길이가_제한된다(self):
+        resp = mod._parse_response("x" * 10_000, mod.TRADE_COL_MAP)
+        self.assertLess(len(resp.error), 1_000)
+
+    def test_parse_xml_은_하위호환으로_행만_돌려준다(self):
+        self.assertEqual(len(mod._parse_xml(ok_xml(3), mod.TRADE_COL_MAP)), 3)
+        self.assertEqual(mod._parse_xml(PROVIDER_ERROR_XML, mod.TRADE_COL_MAP), [])
+        self.assertEqual(mod._parse_xml(None, mod.TRADE_COL_MAP), [])
+
+
+class TestAbnormalResponseCollect(unittest.TestCase):
+    """수집 루프가 비정상 응답과 '지난달 전부 0건'을 드러내야 한다."""
+
+    def _run(self, respond, *, codes, months=("202611", "202610")):
+        logger = FakeLogger()
+        with (
+            patch.object(mod, "get_district_codes", return_value=list(codes)),
+            patch.object(mod, "load_api_query_codes", return_value={}),
+            patch.object(mod, "_get_collection_months", return_value=list(months)),
+            patch.object(
+                mod,
+                "_call_api",
+                lambda url, code, month, log, **kw: respond(code, month),
+            ),
+            patch.object(mod.time, "sleep"),
+        ):
+            trade_rows, rent_rows, stats = mod.collect_trades(
+                conn=FakeConn(),
+                logger=logger,
+                budget_seconds=10_000,
+                clock=StepClock(0),
+                now=datetime(2026, 11, 30, 3, 0),
+            )
+        return trade_rows, rent_rows, stats, logger
+
+    def test_비정상_응답은_실패로_집계되고_사유가_로그에_남는다(self):
+        codes = [f"{i:05d}" for i in range(10)]
+        bad = {"00004"}
+        _, _, stats, logger = self._run(
+            lambda code, month: PROVIDER_ERROR_XML if code in bad else ok_xml(1),
+            codes=codes,
+        )
+        self.assertEqual(stats.failed, 4, "2개월 × 매매·전월세")
+        self.assertIn("resultCode", logger.text("warning"))
+        self.assertIn("00004", logger.text("warning"))
+
+    def test_전부_비정상이면_연속_실패로_조기_중단한다(self):
+        codes = [f"{i:05d}" for i in range(50)]
+        _, _, stats, _ = self._run(lambda code, month: GATEWAY_ERROR_XML, codes=codes)
+        self.assertTrue(stats.aborted_unreachable)
+        self.assertEqual(stats.attempted, COLLECT_ABORT_CONSECUTIVE_FAILURES)
+
+    def test_지난달이_전부_0건이면_원천_이상으로_표시한다(self):
+        """11/28~30 실측: 호출 ~1,030건 실패 0, 수집 0건 — 이게 성공으로 끝났다."""
+        codes = [f"{i:05d}" for i in range(COLLECT_EMPTY_MONTH_MIN_CALLS)]
+        _, _, stats, logger = self._run(lambda code, month: ok_xml(0), codes=codes)
+        self.assertEqual(stats.empty_past_months, ["202610"])
+        self.assertFalse(stats.aborted_unreachable)
+        warning = logger.text("warning")
+        self.assertIn("202610", warning)
+        self.assertIn("totalCount", warning, "응답 샘플이 로그에 없다 — 사후 증거")
+
+    def test_이번달만_0건이면_월초_정상으로_본다(self):
+        codes = [f"{i:05d}" for i in range(COLLECT_EMPTY_MONTH_MIN_CALLS)]
+        _, _, stats, logger = self._run(
+            lambda code, month: ok_xml(0) if month == "202611" else ok_xml(1),
+            codes=codes,
+        )
+        self.assertEqual(stats.empty_past_months, [])
+
+    def test_지난달_호출이_기준_미만이면_판정하지_않는다(self):
+        """0건 시군구가 회전 순서상 몰려 있을 수 있다 — 표본이 작으면 단정하지 않는다."""
+        codes = [f"{i:05d}" for i in range(COLLECT_EMPTY_MONTH_MIN_CALLS // 2 - 1)]
+        _, _, stats, _ = self._run(lambda code, month: ok_xml(0), codes=codes)
+        self.assertEqual(stats.empty_past_months, [])
+
+    def test_지난달에_한_건이라도_있으면_정상(self):
+        codes = [f"{i:05d}" for i in range(COLLECT_EMPTY_MONTH_MIN_CALLS)]
+        _, _, stats, _ = self._run(
+            lambda code, month: ok_xml(1) if code == "00007" else ok_xml(0),
+            codes=codes,
+        )
+        self.assertEqual(stats.empty_past_months, [])
+
+    def test_기준값은_한달_호출수보다_작고_정상_0건_지역보다_크다(self):
+        """실측(2026-08~10): 지난달 매매·전월세 모두 0건 시군구 30~35곳(≤70콜) / 259곳(518콜)."""
+        measured_zero_calls = 35 * 2
+        calls_per_month = 250 * 2
+        self.assertGreater(COLLECT_EMPTY_MONTH_MIN_CALLS, measured_zero_calls)
+        self.assertLess(COLLECT_EMPTY_MONTH_MIN_CALLS, calls_per_month)
 
 
 class FakeConn:
@@ -417,7 +577,7 @@ class TestApiQueryCodes(unittest.TestCase):
 
         def fake_call(url, code, month, log, **kwargs):
             called.append(code)
-            return "<xml/>"
+            return ok_xml(0)
 
         with (
             patch.object(
@@ -430,7 +590,6 @@ class TestApiQueryCodes(unittest.TestCase):
             ),
             patch.object(mod, "_get_collection_months", return_value=["202608"]),
             patch.object(mod, "_call_api", fake_call),
-            patch.object(mod, "_parse_xml", lambda xml, cmap: []),
             patch.object(mod.time, "sleep"),
         ):
             mod.collect_trades(
