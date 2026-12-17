@@ -55,8 +55,14 @@ def run_trade(args, logger, result):
                 f"({', '.join(stats.empty_past_months)})"
             )
         if stats.budget_exceeded:
+            # 월별 진행을 함께 싣는다 — 지난달이 굶는지 요약만 보고 알 수 있게(2026-12-17)
+            month_progress = ", ".join(
+                f"{m} {n}/{stats.month_points_total}"
+                for m, n in stats.month_points_done.items()
+            )
             notes.append(
                 f"예산 초과 {stats.districts_done}/{stats.districts_total} 지점 중단"
+                + (f" (월별 {month_progress})" if month_progress else "")
             )
         if stats.failed:
             notes.append(f"실패 {stats.failed:,}콜({stats.failure_ratio:.1%})")
