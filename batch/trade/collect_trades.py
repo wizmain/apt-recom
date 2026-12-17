@@ -17,6 +17,12 @@ XML 아님)은 사유를 로그하고 실패 콜로 센다 — 위 연속 실패
 정상 형식의 빈 결과는 호출 단위로 정상 0건과 구분되지 않으므로, 지난달 정상 응답이
 COLLECT_EMPTY_MONTH_MIN_CALLS 이상인데 0건이면 원천 이상으로 표시하고 응답 샘플을 남긴다.
 11/28~30 5회차가 호출 ~1,030건·실패 0·수집 0건으로 '성공' 처리된 사고의 재발 방지다.
+
+순회 순서 (2026-12-17): 회전된 시군구마다 대상 월을 연달아 부른다(시군구 → 월). 예전에는
+'최신 월 전체 → 지난달 전체' 순서라 예산이 잘리면 늘 지난달이 통째로 빠졌다 — 12/13 부터
+실패율 11~14% 로 예산이 172~272/516 지점에서 소진되자 11월은 한 번도 수집되지 않았다.
+지금은 잘려도 빠지는 것은 뒤쪽 일부 시군구(모든 월)이고, 시작 오프셋 회전이 다음 회차에
+그 지역부터 다시 돈다.
 """
 
 import time
@@ -71,6 +77,9 @@ class CollectStats:
     # 월별 첫 0건 응답 발췌 — 원천 이상 판정 시 증거로 로그한다
     month_empty_sample: dict = field(default_factory=dict)
     empty_past_months: list = field(default_factory=list)
+    # 월별 완료 시군구 수 — 예산 초과 시 어느 달이 얼마나 돌았는지 (월 굶주림 감시)
+    month_points_done: dict = field(default_factory=dict)
+    month_points_total: int = 0
 
     @property
     def failure_ratio(self) -> float:
@@ -286,6 +295,14 @@ def _fetch_rows(url, code, month, col_map, stats, logger):
     return resp.rows
 
 
+def collection_points(codes, months):
+    """수집 순회 순서: 시군구마다 대상 월을 연달아 (codes 는 회전된 순서, months 는 최신 월부터).
+
+    월을 바깥 루프로 두면 예산이 잘릴 때 늘 지난달이 통째로 빠진다(모듈 docstring).
+    """
+    return [(code, month) for code in codes for month in months]
+
+
 def _shift_month(ym, delta):
     """YYYYMM 정수를 delta 개월 이동."""
     index = (ym // 100) * 12 + (ym % 100 - 1) + delta
@@ -363,10 +380,16 @@ def collect_trades(
 
     budget = COLLECT_BUDGET_MINUTES * 60 if budget_seconds is None else budget_seconds
     deadline = clock() + budget
-    stats = CollectStats(districts_total=len(codes) * len(months), start_offset=offset)
+    stats = CollectStats(
+        districts_total=len(codes) * len(months),
+        start_offset=offset,
+        month_points_total=len(codes),
+        # 0 으로 시작해야 한 지점도 못 돈 달이 요약에서 사라지지 않는다
+        month_points_done={m: 0 for m in months},
+    )
 
     logger.info(
-        f"수집 대상: {len(codes)}개 시군구 x {len(months)}개월 ({months[-1]}~{months[0]}, 최신 월부터) "
+        f"수집 대상: {len(codes)}개 시군구 x {len(months)}개월 ({months[-1]}~{months[0]}, 시군구마다 최신 월부터) "
         f"— 시작 오프셋 {offset}, 예산 {budget / 60:.0f}분"
     )
 
@@ -374,46 +397,46 @@ def collect_trades(
     rent_rows = []
 
     keepalive = DbKeepAlive(conn, COLLECT_DB_HEARTBEAT_SECONDS)
-    for month in months:
-        for code in codes:
-            now_t = clock()
-            if now_t >= deadline:
-                stats.budget_exceeded = True
-                logger.warning(
-                    f"수집 예산 {budget / 60:.0f}분 초과 — "
-                    f"{stats.districts_done}/{stats.districts_total} 지점에서 중단합니다. "
-                    "수집분은 그대로 적재하며, 남은 몫은 다음 런이 이어받습니다."
-                )
-                break
-            keepalive.ping_if_due(now_t)
-
-            # 매매
-            trade_rows.extend(
-                _fetch_rows(TRADE_URL, code, month, TRADE_COL_MAP, stats, logger)
+    for code, month in collection_points(codes, months):
+        now_t = clock()
+        if now_t >= deadline:
+            stats.budget_exceeded = True
+            logger.warning(
+                f"수집 예산 {budget / 60:.0f}분 초과 — "
+                f"{stats.districts_done}/{stats.districts_total} 지점에서 중단합니다. "
+                "수집분은 그대로 적재하며, 남은 몫은 다음 런이 이어받습니다."
             )
-            time.sleep(DATA_GO_KR_RATE)
-            if stats.aborted_unreachable:
-                _log_unreachable_abort(stats, logger)
-                break
+            break
+        keepalive.ping_if_due(now_t)
 
-            # 전월세
-            rent_rows.extend(
-                _fetch_rows(RENT_URL, code, month, RENT_COL_MAP, stats, logger)
-            )
-            time.sleep(DATA_GO_KR_RATE)
-            if stats.aborted_unreachable:
-                _log_unreachable_abort(stats, logger)
-                break
-
-            stats.districts_done += 1
-
-        if stats.budget_exceeded or stats.aborted_unreachable:
+        # 매매
+        trade_rows.extend(
+            _fetch_rows(TRADE_URL, code, month, TRADE_COL_MAP, stats, logger)
+        )
+        time.sleep(DATA_GO_KR_RATE)
+        if stats.aborted_unreachable:
+            _log_unreachable_abort(stats, logger)
             break
 
-        logger.info(
-            f"  {month}: 매매 누적 {len(trade_rows):,}건, 전월세 누적 {len(rent_rows):,}건"
+        # 전월세
+        rent_rows.extend(
+            _fetch_rows(RENT_URL, code, month, RENT_COL_MAP, stats, logger)
         )
+        time.sleep(DATA_GO_KR_RATE)
+        if stats.aborted_unreachable:
+            _log_unreachable_abort(stats, logger)
+            break
 
+        stats.districts_done += 1
+        stats.month_points_done[month] = stats.month_points_done.get(month, 0) + 1
+
+    logger.info(
+        "월별 진행: "
+        + " · ".join(
+            f"{m} {stats.month_points_done.get(m, 0)}/{stats.month_points_total}"
+            for m in months
+        )
+    )
     logger.info(
         f"수집 완료: 매매 {len(trade_rows):,}건, 전월세 {len(rent_rows):,}건 — "
         f"호출 {stats.attempted:,}건 중 실패 {stats.failed:,}건 "

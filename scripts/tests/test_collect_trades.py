@@ -342,12 +342,100 @@ class TestRunTradeReportsUnreachable(unittest.TestCase):
         self.assertIn("202610", step["error"])
         self.assertEqual(result.exit_code(), 1)
 
+    def test_budget_exceeded_note_shows_month_progress(self):
+        stats = mod.CollectStats(
+            attempted=100,
+            budget_exceeded=True,
+            month_points_done={"202612": 120, "202611": 119},
+            month_points_total=258,
+        )
+        result = self._run_trade(stats)
+        step = next(s for s in result.steps if s["step"] == "거래 데이터 수집")
+        self.assertEqual(step["status"], "success")
+        self.assertIn("202611 119/258", step["error"])
+
     def test_budget_exceeded_alone_stays_success(self):
         stats = mod.CollectStats(attempted=100, budget_exceeded=True)
         result = self._run_trade(stats)
         step = next(s for s in result.steps if s["step"] == "거래 데이터 수집")
         self.assertEqual(step["status"], "success")
         self.assertEqual(result.exit_code(), 0)
+
+
+class TestMonthStarvation(unittest.TestCase):
+    """예산이 잘려도 지난달이 굶으면 안 된다 (2026-12-17 실측).
+
+    12/13 부터 러너 RemoteDisconnected 11~14% 로 예산이 172~272/516 지점에서 소진됐다.
+    순회가 '최신 월 전체 → 지난달 전체' 라 12월도 못 마치고 끝나 11월은 12/13 이후
+    한 번도 수집되지 않았다(지연 신고 매매 879·전월세 2,729건 미적재). 회전은 시군구
+    안에서만 돌아 이 굶주림을 막지 못했다.
+    """
+
+    def _run(self, *, codes, months, budget_seconds, step):
+        calls = []
+
+        def fake_call(url, code, month, log, **kwargs):
+            calls.append((code, month))
+            return ok_xml(1)
+
+        with (
+            patch.object(mod, "get_district_codes", return_value=list(codes)),
+            patch.object(mod, "load_api_query_codes", return_value={}),
+            patch.object(mod, "_get_collection_months", return_value=list(months)),
+            patch.object(mod, "_call_api", fake_call),
+            patch.object(mod.time, "sleep"),
+        ):
+            _, _, stats = mod.collect_trades(
+                conn=FakeConn(),
+                logger=FakeLogger(),
+                budget_seconds=budget_seconds,
+                clock=StepClock(step),
+                now=datetime(2026, 12, 17, 3, 0),
+            )
+        return calls, stats
+
+    def test_한_지역의_월을_연달아_수집한다(self):
+        points = mod.collection_points(["A", "B"], ["202612", "202611"])
+        self.assertEqual(
+            points,
+            [("A", "202612"), ("A", "202611"), ("B", "202612"), ("B", "202611")],
+        )
+
+    def test_예산이_잘려도_모든_월이_고르게_수집된다(self):
+        codes = [f"{i:05d}" for i in range(10)]
+        _, stats = self._run(
+            codes=codes, months=["202612", "202611"], budget_seconds=10, step=1
+        )
+        self.assertTrue(stats.budget_exceeded)
+        done = stats.month_points_done
+        self.assertGreater(
+            done.get("202611", 0), 0, "지난달이 한 지점도 수집되지 않았다"
+        )
+        self.assertLessEqual(abs(done["202612"] - done["202611"]), 1)
+
+    def test_같은_지역의_매매_전월세가_월마다_호출된다(self):
+        calls, _ = self._run(
+            codes=["00001"], months=["202612", "202611"], budget_seconds=100, step=0
+        )
+        self.assertEqual(
+            calls,
+            [("00001", "202612")] * 2 + [("00001", "202611")] * 2,
+        )
+
+    def test_한_지점도_못_돈_달도_0으로_남는다(self):
+        """굶은 달이 요약에서 빠지면 감시가 무의미하다."""
+        _, stats = self._run(
+            codes=["00001"], months=["202612", "202611"], budget_seconds=1, step=1
+        )
+        self.assertEqual(stats.month_points_done.get("202611"), 0)
+
+    def test_월별_진행이_통계에_남는다(self):
+        codes = [f"{i:05d}" for i in range(4)]
+        _, stats = self._run(
+            codes=codes, months=["202612", "202611"], budget_seconds=100, step=0
+        )
+        self.assertEqual(stats.month_points_done, {"202612": 4, "202611": 4})
+        self.assertEqual(stats.month_points_total, 4)
 
 
 class TestParseResponse(unittest.TestCase):
