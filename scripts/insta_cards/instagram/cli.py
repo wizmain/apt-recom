@@ -4,6 +4,7 @@
   .venv/bin/python -m scripts.insta_cards.instagram value-seoul-20260718
   옵션: --dry-run(검증·캡션 미리보기만) --force(중복 게이트 통과)
         --check(원격 기게시 확인) --caption-file f.txt --refresh-token
+        --insights(도달·저장 등 지표 조회 + 로컬 누적, slug 불필요)
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -29,6 +31,18 @@ from scripts.insta_cards.instagram.caption import (  # noqa: E402
     build_caption,
     validate_caption,
 )
+from scripts.insta_cards.instagram.insights import (  # noqa: E402
+    INSIGHTS_LOG_PATH,
+    KST,
+    GateCriteria,
+    append_snapshot,
+    collect_link_clicks,
+    collect_posts,
+    evaluate_gate,
+    format_report,
+    select_experiment_posts,
+)
+from scripts.insta_cards.rotation import load_rotation  # noqa: E402
 
 DEFAULT_SITE_URL = "https://apt-recom.kr"
 
@@ -41,6 +55,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--check", action="store_true", help="원격 기게시 여부 확인")
     parser.add_argument("--caption-file", type=str, default=None)
     parser.add_argument("--refresh-token", action="store_true")
+    parser.add_argument(
+        "--insights", action="store_true", help="최근 게시물 지표 조회·누적 저장"
+    )
     return parser
 
 
@@ -113,8 +130,26 @@ def run_check(client, slug: str) -> None:
     print(f"최근 25건에 '{slug}' 게시물 없음")
 
 
+def run_insights(client) -> None:
+    now = datetime.now(KST)
+    criteria = GateCriteria.from_config(load_rotation())
+    account = client.fetch_account_profile()
+    posts = collect_posts(client)
+    link_clicks = collect_link_clicks(client, criteria, now)
+    append_snapshot(account, posts, now)
+
+    result = evaluate_gate(
+        select_experiment_posts(posts, criteria), link_clicks, criteria
+    )
+    print(format_report(account, posts, result, criteria, now.date()))
+    print(f"\n저장: {INSIGHTS_LOG_PATH}")
+
+
 def _run(args: argparse.Namespace) -> None:
     client = make_client()
+    if args.insights:
+        run_insights(client)
+        return
     if args.refresh_token:
         data = client.refresh_token()
         print(
@@ -123,7 +158,7 @@ def _run(args: argparse.Namespace) -> None:
         print(data.get("access_token", ""))
         return
     if not args.slug:
-        raise SystemExit("slug 를 지정하세요 (또는 --refresh-token)")
+        raise SystemExit("slug 를 지정하세요 (또는 --refresh-token / --insights)")
     if args.check:
         run_check(client, args.slug)
         return
