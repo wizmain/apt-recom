@@ -53,6 +53,10 @@ function SeriesBody({ post }: { post: ContentPost }) {
           <NarrativeSection narrative={post.narrative} />
         </>
       );
+    case "budget_list":
+      return (
+        <RankingList slug={slug} heading="단지 목록 (세대수 많은 순)" items={post.items} />
+      );
     case "trade_top":
       return (
         <>

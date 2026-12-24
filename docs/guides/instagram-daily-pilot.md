@@ -4,6 +4,14 @@
 > (`docs/prd/2026-12-24-instagram-relaunch.md`). 아래 "매일 절차"의 1번(요일 배정)은 쓰지 않는다.
 > 2번 이후의 검수·머지·배포 확인·게시 절차는 그대로 유효하다.
 >
+> **예산 목록 카드** — 요일 배정에 없으므로 직접 실행한다. 값의 출처는 `rotation.yaml` 의 `series.budget_list`.
+> ```
+> .venv/bin/python -m scripts.insta_cards --series budget-list --budget 70000 --min-budget-ratio 0.85 \
+>   --min-area 59 --max-area 60 --min-smallest-area 59 --min-hhld 300 --max-subway-m 500 \
+>   --min-trades 3 --max-per-sigungu 2 --dry-run
+> ```
+> `apt_band_trend_excluded_key` 가 비었다는 오류가 나면 CLAUDE.md 의 "면적대 추세 집계"를 먼저 실행한다.
+>
 > **성과 확인** — 최근 게시물의 도달·저장·공유와 계속 여부 판정을 출력하고 `reports/insta/insights-log.jsonl` 에
 > 쌓는다. 읽기 전용이며 게시하지 않는다.
 > ```

@@ -171,6 +171,23 @@ series:
       - { regions: "11170,41131", budget: 140000, area_a: 59, area_b: 59 }  # 용산 vs 성남수정 · 14억 · 59㎡ (12억→14억, 2026-08-22 — 아래 주석)
       - { regions: "11500,41281", budget: 80000, area_a: 84, area_b: 84 }  # 강서 vs 고양덕양 · 8억 · 84㎡ (2026-08-22 신규 — dry-run 검증)
 
+  # 예산별 역세권 목록 (2026-12-24 신규, PRD 재시작 §5). weekday_format 에는 아직 넣지 않았다 —
+  # 관문 1(2027-01-02) 통과 후 화요일로 배정한다. 그 전에는 명령을 직접 실행한다(런북 참조).
+  budget_list:
+    # 0.9 면 8억에서 시군구 상한 적용 후 9곳뿐이라 발행이 중단된다. 0.85 면 네 예산 모두
+    # 14곳 이상이다 (2026-12-24 로컬 실측: 6억 14 · 7억 20 · 8억 16 · 9억 16).
+    min_budget_ratio: 0.85
+    min_hhld: 300
+    max_subway_m: 500
+    min_trades: 3
+    max_per_sigungu: 2
+    min_smallest_area: 59   # 지도 CTA 전용 — 소형 오피스텔 제외
+    items:
+      - { budget: 70000, min_area: 59, max_area: 60 }
+      - { budget: 60000, min_area: 59, max_area: 60 }
+      - { budget: 80000, min_area: 59, max_area: 60 }
+      - { budget: 90000, min_area: 59, max_area: 60 }
+
 # 재시작 실험의 기간과 계속 여부 기준 — docs/prd/2026-12-24-instagram-relaunch.md §6.
 # `python -m scripts.insta_cards.instagram --insights` 가 읽는다. 시작 후에는 바꾸지 않는다
 # (결과를 보고 기준을 옮기면 판정이 의미를 잃는다).

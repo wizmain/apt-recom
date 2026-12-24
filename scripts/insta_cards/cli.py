@@ -32,6 +32,7 @@ from scripts.insta_cards.slides import build_slides  # noqa: E402
 DEFAULT_TRADE_TOP_DAYS = 7
 DEFAULT_MIN_HOUSEHOLDS = 100
 DEFAULT_AREA_TOLERANCE = 5.0
+BUDGET_LIST_MAX_AREA_WIDTH = 1.0
 DEFAULT_NUDGES = {
     Series.COMPARE: "newlywed",
     Series.VALUE: "cost",
@@ -98,6 +99,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--area-tolerance", type=float, default=DEFAULT_AREA_TOLERANCE)
     parser.add_argument("--pnu-a", type=str, default=None)
     parser.add_argument("--pnu-b", type=str, default=None)
+    # budget-list
+    parser.add_argument(
+        "--max-subway-m", type=int, default=None, help="지하철역 직선거리 상한(m)"
+    )
+    parser.add_argument(
+        "--min-trades", type=int, default=None, help="집계 기간 내 최소 거래 건수"
+    )
+    parser.add_argument(
+        "--max-per-sigungu",
+        type=int,
+        default=None,
+        help="한 시군구에서 고를 최대 단지 수",
+    )
     # lifestyle
     parser.add_argument(
         "--profile", type=str, default=None, choices=sorted(NUDGE_LABELS)
@@ -119,6 +133,8 @@ def build_auto_slug(series: Series, args) -> str:
         slug = f"{series_slug}-{'-vs-'.join(codes)}-{stamp}"
     elif series is Series.LIFESTYLE:
         slug = f"{series_slug}-{args.profile}-{args.region}-{stamp}"
+    elif series is Series.BUDGET_LIST:
+        slug = f"{series_slug}-{args.budget}-{args.min_area:g}-{stamp}"
     else:  # VALUE
         slug = f"{series_slug}-{args.region}-{stamp}"
     if not SLUG_PATTERN.match(slug):
@@ -145,8 +161,28 @@ def _validate_series_args(parser, series: Series, args) -> None:
         # "같은 예산" 훅이 성립하지 않는다(2026-07-31). 기본값을 두지 않는 이유는
         # value 의 min-smallest-area·lifestyle 의 min-area 와 같다(정책 출처 rotation.yaml 단일화).
         require(["budget", "area-a", "area-b", "min-budget-ratio"])
-        if not 0 < args.min_budget_ratio <= 1:
-            parser.error("--min-budget-ratio 는 0 초과 1 이하 비율이어야 합니다.")
+    if series is Series.BUDGET_LIST:
+        # 정책값은 필수 — 출처를 rotation.yaml 하나로 유지한다 (다른 시리즈와 같은 이유).
+        # --min-hhld 만 전 시리즈 공용 기본값이 있어 여기서 강제하지 못한다.
+        require(
+            [
+                "budget",
+                "min-budget-ratio",
+                "min-area",
+                "max-area",
+                "min-smallest-area",
+                "max-subway-m",
+                "min-trades",
+                "max-per-sigungu",
+            ]
+        )
+        # 제목이 "59㎡" 한 숫자로 나간다 — 폭이 넓으면 다른 평형 가격이 섞인다.
+        if not 0 < args.max_area - args.min_area <= BUDGET_LIST_MAX_AREA_WIDTH:
+            parser.error(
+                f"--min-area ~ --max-area 폭은 {BUDGET_LIST_MAX_AREA_WIDTH:g}㎡ 이하여야 합니다."
+            )
+    if args.min_budget_ratio is not None and not 0 < args.min_budget_ratio <= 1:
+        parser.error("--min-budget-ratio 는 0 초과 1 이하 비율이어야 합니다.")
     if series is Series.LIFESTYLE:
         # 면적 하한은 lifestyle 도 필수 — 세대수 하한만으로는 전 주택형이 소형인
         # 단지가 통과한다(2026-07-30 4일차: 294세대인데 전용 35~51㎡). value 와
@@ -202,6 +238,7 @@ def main(argv: list[str] | None = None) -> None:
     # 시리즈 모듈은 지연 임포트 — batch.db 의존을 실제 사용 시점으로 미룬다
     from scripts.insta_cards.series import (  # noqa: PLC0415
         budget_choice,
+        budget_list,
         compare,
         lifestyle,
         trade_top,
@@ -214,6 +251,7 @@ def main(argv: list[str] | None = None) -> None:
         Series.VALUE: value.run,
         Series.BUDGET_CHOICE: budget_choice.run,
         Series.LIFESTYLE: lifestyle.run,
+        Series.BUDGET_LIST: budget_list.run,
     }
     pub = runners[series](
         args,

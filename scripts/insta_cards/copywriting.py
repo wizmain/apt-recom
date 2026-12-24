@@ -277,6 +277,13 @@ def build_compare_copy(
     return CopyBundle(hook=hook, why=why, fit_for=None)
 
 
+def build_budget_list_copy(
+    budget_label: str, area_label: str, count: int
+) -> CopyBundle:
+    hook = f"{budget_label}으로 살 수 있는 역세권 {area_label} {count}곳"
+    return CopyBundle(hook=hook, why=(), fit_for=None)
+
+
 def build_trade_top_copy(days: int, top_amount_manwon: int) -> CopyBundle:
     # "신고" 대신 "새로 포착된" — created_at 은 적재일이다 (trade_top 모듈 주석 참고).
     hook = f"최근 {days}일 새로 포착된 최고가는 {format_eok(top_amount_manwon)}"
