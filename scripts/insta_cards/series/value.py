@@ -26,6 +26,7 @@ from scripts.insta_cards.copywriting import (
     contributor_labels,
 )
 from scripts.insta_cards.datasources import (
+    EXCLUDED_DEALING_GBN,
     open_local_db,
     post_nudge_score,
     query_all,
@@ -54,11 +55,6 @@ LIST_SIZE = 5
 BAND_TRADE_DAYS = 180
 # 단발 거래로 순위가 뒤집히지 않도록 최소 표본 수.
 MIN_BAND_TRADES = 2
-# 직거래는 가족·특수관계 간 저가 거래가 섞여 ㎡당 평균을 끌어내린다 — 송파 거여우방이
-# 1층 직거래 6.61억(같은 84.9㎡ 중개 12.75억의 절반)으로 구 2위에 올랐다(2026-09-29).
-# 값은 국토부 실거래 API 의 dealingGbn 원문. NULL(필드 수집 이전 거래)은 구분 불가라
-# 유지한다 — 제외하면 과거 표본이 통째로 사라진다.
-EXCLUDED_DEALING_GBN = "직거래"
 # 단지 밴드 거래의 ㎡당 중앙값에서 이 비율 넘게 벗어난 거래는 평균에서 뺀다.
 # 동작 현진에버빌 84.9㎡ 가 8.4억·8.25억 사이에 5.5억 중개거래 한 건(-33%, 같은 층·금액이
 # 2/23 에도 있어 중복 신고 의심)이 섞여 ㎡당 평균이 869만원으로 내려가 구 1위가 됐다

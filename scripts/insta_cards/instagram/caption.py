@@ -22,6 +22,7 @@ SERIES_BASE_HASHTAGS = {
     "value": ["#아파트", "#가성비아파트", "#내집마련"],
     "budget_choice": ["#아파트", "#아파트비교", "#내집마련"],
     "lifestyle": ["#아파트", "#아파트추천", "#내집마련"],
+    "budget_list": ["#내집마련", "#역세권아파트", "#첫집"],
 }
 
 
@@ -45,6 +46,8 @@ def _region_hashtags(manifest: dict) -> list[str]:
 def _engagement_line(series: str) -> str:
     if series in COMPARISON_SERIES:
         return "여러분이라면 A vs B? 댓글로 알려주세요 👇"
+    if series == "budget_list":
+        return "저장해 두고 집 보러 갈 때 꺼내 보세요 🔖"
     return "우리 동네는 몇 위일까요? 댓글로 알려주세요 👇"
 
 

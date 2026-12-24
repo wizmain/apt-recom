@@ -18,6 +18,11 @@ PROD_API_BASE = "https://api.apt-recom.kr"
 API_TIMEOUT_SECONDS = 15
 ELIGIBLE_TRADE_DAYS = 90  # "최근 실거래" 적격 기간 (계약일 기준)
 STALE_TRADE_WARN_HOURS = 24
+# 직거래는 가족·특수관계 간 저가 거래가 섞여 ㎡당 평균을 끌어내린다 — 송파 거여우방이
+# 1층 직거래 6.61억(같은 84.9㎡ 중개 12.75억의 절반)으로 구 2위에 올랐다(2026-09-29).
+# 값은 국토부 실거래 API 의 dealingGbn 원문. NULL(필드 수집 이전 거래)은 구분 불가라
+# 유지한다 — 제외하면 과거 표본이 통째로 사라진다.
+EXCLUDED_DEALING_GBN = "직거래"
 
 NUDGE_SCORE_REQUIRED_KEYS = {
     "pnu",

@@ -10,6 +10,7 @@ const SERIES_VALUES: readonly Series[] = [
   "value",
   "budget_choice",
   "lifestyle",
+  "budget_list",
 ];
 
 // useBridgeParams 소비 allowlist와 동일 (FilterState 10키 — searchSlice.ts)
