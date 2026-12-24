@@ -14,6 +14,9 @@ export const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "https://api.apt-recom.kr"
 ).replace(/\/$/, "");
 
+/** 공식 인스타그램 프로필 — 계정이 바뀌면 여기만 고친다. */
+export const INSTAGRAM_PROFILE_URL = "https://www.instagram.com/apt_recom/";
+
 export const BRAND = {
   name: "집토리",
   nameEnglish: "apt-recom",
