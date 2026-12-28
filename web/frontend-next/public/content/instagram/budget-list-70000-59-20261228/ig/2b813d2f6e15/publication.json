@@ -1,0 +1,462 @@
+{
+  "schema_version": 1,
+  "slug": "budget-list-70000-59-20261228",
+  "status": "published",
+  "series": "budget_list",
+  "title": "7억으로 살 수 있는 역세권 59㎡ 10곳",
+  "eyebrow": "예산별 아파트 목록",
+  "hook": "7억으로 살 수 있는 역세권 59㎡ 10곳",
+  "summary": "수도권 지하철 500m 이내, 300세대 이상 단지만 모았습니다.",
+  "generated_at": "2026-12-28T21:50:27",
+  "published_at": "2026-12-28",
+  "data_as_of": "2026-12-28",
+  "period_label": "계약일 기준 최근 90일 실거래",
+  "cover_image": "01-cover.png",
+  "cover_alt": "7억 예산 수도권 역세권 59㎡ 아파트 목록 카드",
+  "conditions": [
+    {
+      "label": "예산",
+      "value": "중위가 7억의 85%~100%"
+    },
+    {
+      "label": "면적",
+      "value": "전용 59㎡대"
+    },
+    {
+      "label": "지하철",
+      "value": "직선거리 500m 이내"
+    },
+    {
+      "label": "최소 세대수",
+      "value": "300세대"
+    },
+    {
+      "label": "지역",
+      "value": "수도권"
+    },
+    {
+      "label": "기준일",
+      "value": "2026-12-28"
+    }
+  ],
+  "items": [
+    {
+      "rank": 1,
+      "name": "영통포레파크원",
+      "region": "수원 영통구",
+      "pnu": "4111710500009550001",
+      "metrics": [
+        {
+          "label": "중위 실거래가",
+          "value": "6억 6,500만원",
+          "unit": ""
+        },
+        {
+          "label": "지하철",
+          "value": "386",
+          "unit": "m"
+        },
+        {
+          "label": "세대수",
+          "value": "3,129",
+          "unit": "세대"
+        },
+        {
+          "label": "준공",
+          "value": "1997",
+          "unit": "년"
+        },
+        {
+          "label": "거래",
+          "value": "55",
+          "unit": "건"
+        }
+      ],
+      "reasons": []
+    },
+    {
+      "rank": 2,
+      "name": "김포풍무푸르지오",
+      "region": "경기 김포시",
+      "pnu": "4157010700010600000",
+      "metrics": [
+        {
+          "label": "중위 실거래가",
+          "value": "6억 1,000만원",
+          "unit": ""
+        },
+        {
+          "label": "지하철",
+          "value": "428",
+          "unit": "m"
+        },
+        {
+          "label": "세대수",
+          "value": "2,712",
+          "unit": "세대"
+        },
+        {
+          "label": "준공",
+          "value": "2016",
+          "unit": "년"
+        },
+        {
+          "label": "거래",
+          "value": "8",
+          "unit": "건"
+        }
+      ],
+      "reasons": []
+    },
+    {
+      "rank": 3,
+      "name": "힐스테이트자이계양",
+      "region": "인천 계양구",
+      "pnu": "2824510300000000000",
+      "metrics": [
+        {
+          "label": "중위 실거래가",
+          "value": "6억 3,200만원",
+          "unit": ""
+        },
+        {
+          "label": "지하철",
+          "value": "357",
+          "unit": "m"
+        },
+        {
+          "label": "세대수",
+          "value": "2,371",
+          "unit": "세대"
+        },
+        {
+          "label": "준공",
+          "value": "2024",
+          "unit": "년"
+        },
+        {
+          "label": "거래",
+          "value": "8",
+          "unit": "건"
+        }
+      ],
+      "reasons": []
+    },
+    {
+      "rank": 4,
+      "name": "군포율곡",
+      "region": "경기 군포시",
+      "pnu": "4141010500008760000",
+      "metrics": [
+        {
+          "label": "중위 실거래가",
+          "value": "6억",
+          "unit": ""
+        },
+        {
+          "label": "지하철",
+          "value": "488",
+          "unit": "m"
+        },
+        {
+          "label": "세대수",
+          "value": "2,042",
+          "unit": "세대"
+        },
+        {
+          "label": "준공",
+          "value": "1994",
+          "unit": "년"
+        },
+        {
+          "label": "거래",
+          "value": "5",
+          "unit": "건"
+        }
+      ],
+      "reasons": []
+    },
+    {
+      "rank": 5,
+      "name": "시흥센트럴푸르지오아파트",
+      "region": "경기 시흥시",
+      "pnu": "4139010100006930000",
+      "metrics": [
+        {
+          "label": "중위 실거래가",
+          "value": "6억 2,375만원",
+          "unit": ""
+        },
+        {
+          "label": "지하철",
+          "value": "306",
+          "unit": "m"
+        },
+        {
+          "label": "세대수",
+          "value": "2,003",
+          "unit": "세대"
+        },
+        {
+          "label": "준공",
+          "value": "2020",
+          "unit": "년"
+        },
+        {
+          "label": "거래",
+          "value": "4",
+          "unit": "건"
+        }
+      ],
+      "reasons": []
+    },
+    {
+      "rank": 6,
+      "name": "벽적골두산한신우성",
+      "region": "수원 영통구",
+      "pnu": "4111710500009730003",
+      "metrics": [
+        {
+          "label": "중위 실거래가",
+          "value": "6억",
+          "unit": ""
+        },
+        {
+          "label": "지하철",
+          "value": "264",
+          "unit": "m"
+        },
+        {
+          "label": "세대수",
+          "value": "1,842",
+          "unit": "세대"
+        },
+        {
+          "label": "준공",
+          "value": "1997",
+          "unit": "년"
+        },
+        {
+          "label": "거래",
+          "value": "57",
+          "unit": "건"
+        }
+      ],
+      "reasons": []
+    },
+    {
+      "rank": 7,
+      "name": "초지역메이저타운푸르지오메트로단지",
+      "region": "안산 단원구",
+      "pnu": "4127310700008030000",
+      "metrics": [
+        {
+          "label": "중위 실거래가",
+          "value": "6억 9,000만원",
+          "unit": ""
+        },
+        {
+          "label": "지하철",
+          "value": "175",
+          "unit": "m"
+        },
+        {
+          "label": "세대수",
+          "value": "1,548",
+          "unit": "세대"
+        },
+        {
+          "label": "준공",
+          "value": "2019",
+          "unit": "년"
+        },
+        {
+          "label": "거래",
+          "value": "7",
+          "unit": "건"
+        }
+      ],
+      "reasons": []
+    },
+    {
+      "rank": 8,
+      "name": "e편한세상부평역센트럴파크",
+      "region": "인천 부평구",
+      "pnu": "2823710100007600700",
+      "metrics": [
+        {
+          "label": "중위 실거래가",
+          "value": "6억",
+          "unit": ""
+        },
+        {
+          "label": "지하철",
+          "value": "313",
+          "unit": "m"
+        },
+        {
+          "label": "세대수",
+          "value": "1,500",
+          "unit": "세대"
+        },
+        {
+          "label": "준공",
+          "value": "2024",
+          "unit": "년"
+        },
+        {
+          "label": "거래",
+          "value": "5",
+          "unit": "건"
+        }
+      ],
+      "reasons": []
+    },
+    {
+      "rank": 9,
+      "name": "상계은빛2단지",
+      "region": "서울 노원구",
+      "pnu": "1135010500012560000",
+      "metrics": [
+        {
+          "label": "중위 실거래가",
+          "value": "6억",
+          "unit": ""
+        },
+        {
+          "label": "지하철",
+          "value": "288",
+          "unit": "m"
+        },
+        {
+          "label": "세대수",
+          "value": "1,313",
+          "unit": "세대"
+        },
+        {
+          "label": "준공",
+          "value": "1998",
+          "unit": "년"
+        },
+        {
+          "label": "거래",
+          "value": "6",
+          "unit": "건"
+        }
+      ],
+      "reasons": []
+    },
+    {
+      "rank": 10,
+      "name": "초지역메이저타운-에코단지",
+      "region": "안산 단원구",
+      "pnu": "4127310800010010000",
+      "metrics": [
+        {
+          "label": "중위 실거래가",
+          "value": "6억 3,500만원",
+          "unit": ""
+        },
+        {
+          "label": "지하철",
+          "value": "432",
+          "unit": "m"
+        },
+        {
+          "label": "세대수",
+          "value": "1,244",
+          "unit": "세대"
+        },
+        {
+          "label": "준공",
+          "value": "2019",
+          "unit": "년"
+        },
+        {
+          "label": "거래",
+          "value": "6",
+          "unit": "건"
+        }
+      ],
+      "reasons": []
+    }
+  ],
+  "secondary_items": null,
+  "comparison": null,
+  "narrative": {
+    "why": [],
+    "fit_for": null
+  },
+  "methodology": [
+    "최근 90일 전용 59㎡대 매매의 중위가 (직거래 제외 · 3건 이상)",
+    "번호는 추천 순위가 아니라 세대수 많은 순 · 한 시군구 최대 2곳"
+  ],
+  "caveats": [
+    "투자 자문이 아닙니다.",
+    "층·향·상태에 따라 실제 가격은 다르고, 세금·중개보수는 별도입니다.",
+    "신고 지연으로 최근 거래가 늦게 반영될 수 있습니다.",
+    "지도는 단지 평균 가격으로 계산해 이 목록과 다를 수 있습니다."
+  ],
+  "map_ctas": [
+    {
+      "id": "map-1",
+      "label": "경기에서 7억 이하 단지 지도로 찾기",
+      "nudges": [
+        "commute"
+      ],
+      "sigungu_code": null,
+      "region_label": "경기",
+      "filters": {
+        "min_area": 59.0,
+        "max_area": 60.0,
+        "min_smallest_area": 59.0,
+        "max_price": 70000,
+        "min_hhld": 300
+      },
+      "keyword": "경기"
+    },
+    {
+      "id": "map-2",
+      "label": "인천에서 7억 이하 단지 지도로 찾기",
+      "nudges": [
+        "commute"
+      ],
+      "sigungu_code": null,
+      "region_label": "인천",
+      "filters": {
+        "min_area": 59.0,
+        "max_area": 60.0,
+        "min_smallest_area": 59.0,
+        "max_price": 70000,
+        "min_hhld": 300
+      },
+      "keyword": "인천"
+    },
+    {
+      "id": "map-3",
+      "label": "서울에서 7억 이하 단지 지도로 찾기",
+      "nudges": [
+        "commute"
+      ],
+      "sigungu_code": null,
+      "region_label": "서울",
+      "filters": {
+        "min_area": 59.0,
+        "max_area": 60.0,
+        "min_smallest_area": 59.0,
+        "max_price": 70000,
+        "min_hhld": 300
+      },
+      "keyword": "서울"
+    }
+  ],
+  "instagram_assets": [
+    "01-cover.jpg",
+    "02-list-1.jpg",
+    "03-list-2.jpg",
+    "04-conditions.jpg",
+    "05-caveats.jpg",
+    "06-cta.jpg"
+  ],
+  "asset_generation": "2b813d2f6e15"
+}
