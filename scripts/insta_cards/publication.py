@@ -41,6 +41,7 @@ class Series(str, Enum):
     VALUE = "value"
     BUDGET_CHOICE = "budget_choice"
     LIFESTYLE = "lifestyle"
+    BUDGET_LIST = "budget_list"
 
 
 SERIES_CLI_NAMES: dict[str, Series] = {
@@ -49,6 +50,7 @@ SERIES_CLI_NAMES: dict[str, Series] = {
     "value": Series.VALUE,
     "budget-choice": Series.BUDGET_CHOICE,
     "lifestyle": Series.LIFESTYLE,
+    "budget-list": Series.BUDGET_LIST,
 }
 SERIES_SLUGS: dict[Series, str] = {v: k for k, v in SERIES_CLI_NAMES.items()}
 
@@ -58,6 +60,7 @@ MIN_ITEMS: dict[Series, int] = {
     Series.LIFESTYLE: 3,
     Series.COMPARE: 2,
     Series.BUDGET_CHOICE: 2,
+    Series.BUDGET_LIST: 10,
 }
 
 # narrative.why ≥1 이 필요한 시리즈 (이유 슬라이드 보유)

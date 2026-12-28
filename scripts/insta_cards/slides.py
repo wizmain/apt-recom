@@ -46,7 +46,35 @@ def cta_question(pub: Publication) -> str:
             name_a = pub.items[0].region or pub.items[0].name
             name_b = pub.items[1].region or pub.items[1].name
         return f"여러분이라면 {name_a} vs {name_b}?"
+    if pub.series is Series.BUDGET_LIST:
+        return "이 중 어디가 가장 궁금하세요?"
     return "내 조건으로 직접 찾아보기"
+
+
+def cta_action(pub: Publication) -> str:
+    if pub.series is Series.BUDGET_LIST:
+        return "저장해 두고 집 보러 갈 때 꺼내 보세요"
+    return "댓글로 알려주세요 · 프로필 링크에서 내 조건으로 확인"
+
+
+def ranking_meta(pub: Publication, item: Item) -> str:
+    """랭킹 행의 보조 문구 — 지역, 없으면 두 번째 metric."""
+    if pub.series is Series.BUDGET_LIST:
+        # 목록형은 상세 슬라이드가 없어 비교할 값이 여기 모두 있어야 한다.
+        labels = {m.label: f"{m.value}{m.unit}" for m in item.metrics}
+        return " · ".join(
+            [
+                item.region or "",
+                f"지하철 {labels['지하철']}",
+                labels["세대수"],
+                labels["준공"],
+            ]
+        )
+    if item.region:
+        return item.region
+    if len(item.metrics) > 1:
+        return f"{item.metrics[1].label} {item.metrics[1].value}"
+    return ""
 
 
 def _wrapped_text(canvas, text, field, y, color, line_height=None, x=MARGIN_X):
@@ -354,12 +382,7 @@ def render_ranking(
             canvas.draw, item.name, name_font, CONTENT_WIDTH - 64 - 280
         )
         canvas.draw.text((name_x, y), name, font=name_font, fill=COLOR_TEXT_WHITE)
-        # 보조행: region 또는 두 번째 metric
-        meta = item.region or (
-            f"{item.metrics[1].label} {item.metrics[1].value}"
-            if len(item.metrics) > 1
-            else ""
-        )
+        meta = ranking_meta(pub, item)
         if meta:
             canvas.draw.text(
                 (name_x, y + 40), meta, font=meta_font, fill=COLOR_TEXT_LIGHT
@@ -503,7 +526,7 @@ def render_cta(pub: Publication) -> Image.Image:
         y += 70
 
     y += 60
-    action = "댓글로 알려주세요 · 프로필 링크에서 내 조건으로 확인"
+    action = cta_action(pub)
     w = canvas.draw.textlength(action, font=action_font)
     canvas.draw.text(
         ((CANVAS_SIZE - w) / 2, y), action, font=action_font, fill=COLOR_ACCENT_GREEN
@@ -574,6 +597,21 @@ def build_slides(pub: Publication) -> list[tuple[str, Image.Image]]:
             ("07-why.png", render_why(pub)),
             ("08-caveats.png", render_caveats(pub)),
             ("09-cta.png", render_cta(pub)),
+        ]
+    if pub.series is Series.BUDGET_LIST:
+        return [
+            ("01-cover.png", render_cover(pub)),
+            (
+                "02-list-1.png",
+                render_ranking(pub, pub.items[:LIST_SIZE], "단지 목록 1–5 · 중위가"),
+            ),
+            (
+                "03-list-2.png",
+                render_ranking(pub, pub.items[LIST_SIZE:], "단지 목록 6–10 · 중위가"),
+            ),
+            ("04-conditions.png", render_conditions(pub)),
+            ("05-caveats.png", render_caveats(pub)),
+            ("06-cta.png", render_cta(pub)),
         ]
     if pub.series is Series.TRADE_TOP:
         return [

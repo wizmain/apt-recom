@@ -29,6 +29,7 @@ _CLI_NAME = {
     "compare": "compare",
     "lifestyle": "lifestyle",
     "budget_choice": "budget-choice",
+    "budget_list": "budget-list",
 }
 
 # 포맷별 착지 힌트(PRD §4). 운영자 참고용 — 실제 프로필 링크는 고정 /content 인덱스.
@@ -38,6 +39,7 @@ _CTA_HINT = {
     "compare": "지도/검색",
     "lifestyle": "넛지 지도",
     "budget_choice": "검색(예산 필터)",
+    "budget_list": "시도별 지도(예산 필터)",
 }
 
 
@@ -104,6 +106,16 @@ def _build_command(series: str, params: dict, slug: str) -> str:
         parts.append(f"--area-b {params['area_b']}")
         parts.append(f"--min-hhld {params['min_hhld']}")
         parts.append(f"--min-budget-ratio {params['min_budget_ratio']}")
+    elif series == "budget_list":
+        parts.append(f"--budget {params['budget']}")
+        parts.append(f"--min-budget-ratio {params['min_budget_ratio']}")
+        parts.append(f"--min-area {params['min_area']}")
+        parts.append(f"--max-area {params['max_area']}")
+        parts.append(f"--min-smallest-area {params['min_smallest_area']}")
+        parts.append(f"--min-hhld {params['min_hhld']}")
+        parts.append(f"--max-subway-m {params['max_subway_m']}")
+        parts.append(f"--min-trades {params['min_trades']}")
+        parts.append(f"--max-per-sigungu {params['max_per_sigungu']}")
     return " ".join(parts)
 
 
@@ -150,6 +162,10 @@ def resolve(cfg: dict, target: date) -> dict:
             "min_budget_ratio": s["min_budget_ratio"],
         }
         slug = f"budget-choice-{item['regions'].replace(',', '-vs-')}-{stamp}"
+    elif series == "budget_list":
+        policy = {k: v for k, v in s.items() if k != "items"}
+        params = {**policy, **s["items"][occ % len(s["items"])]}
+        slug = f"budget-list-{params['budget']}-{params['min_area']}-{stamp}"
     else:
         raise ValueError(f"알 수 없는 series: {series}")
 

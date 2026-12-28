@@ -7,7 +7,8 @@ export type Series =
   | "compare"
   | "value"
   | "budget_choice"
-  | "lifestyle";
+  | "lifestyle"
+  | "budget_list";
 
 export interface Metric {
   label: string;
