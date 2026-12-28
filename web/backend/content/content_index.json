@@ -1,5 +1,27 @@
 [
   {
+    "slug": "budget-list-60000-59-20261228",
+    "series": "budget_list",
+    "title": "6억으로 살 수 있는 역세권 59㎡ 10곳",
+    "eyebrow": "예산별 아파트 목록",
+    "summary": "수도권 지하철 500m 이내, 300세대 이상 단지만 모았습니다.",
+    "cover_image": "/content/instagram/budget-list-60000-59-20261228/cover.png",
+    "cover_alt": "6억 예산 수도권 역세권 59㎡ 아파트 목록 카드",
+    "data_as_of": "2026-12-28",
+    "published_at": "2026-12-28"
+  },
+  {
+    "slug": "budget-list-70000-59-20261228",
+    "series": "budget_list",
+    "title": "7억으로 살 수 있는 역세권 59㎡ 10곳",
+    "eyebrow": "예산별 아파트 목록",
+    "summary": "수도권 지하철 500m 이내, 300세대 이상 단지만 모았습니다.",
+    "cover_image": "/content/instagram/budget-list-70000-59-20261228/cover.png",
+    "cover_alt": "7억 예산 수도권 역세권 59㎡ 아파트 목록 카드",
+    "data_as_of": "2026-12-28",
+    "published_at": "2026-12-28"
+  },
+  {
     "slug": "compare-11440-vs-11200-20261223",
     "series": "compare",
     "title": "마포구(서울) vs 성동구(서울) — 신혼육아",
