@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPublishedPosts } from "@/lib/instagramContent";
+import { InstagramLink } from "@/components/InstagramLink";
 import { SiteNav } from "@/components/SiteNav";
 
 export const metadata: Metadata = {
@@ -20,6 +21,7 @@ export default function ContentIndexPage() {
         인스타에서 본 그 카드뉴스 — 순위와 가격이 어떻게 나왔는지, 기준일과 선정
         근거까지 투명하게 공개합니다.
       </p>
+      <InstagramLink placement="content_index" />
       {posts.length === 0 ? (
         <p className="mt-8 text-gray-500">아직 발행된 콘텐츠가 없습니다.</p>
       ) : (

@@ -170,3 +170,15 @@ series:
       - { regions: "11350,11470", budget: 60000, area_a: 59, area_b: 59 }  # 노원 vs 양천 · 6억 · 59㎡
       - { regions: "11170,41131", budget: 140000, area_a: 59, area_b: 59 }  # 용산 vs 성남수정 · 14억 · 59㎡ (12억→14억, 2026-08-22 — 아래 주석)
       - { regions: "11500,41281", budget: 80000, area_a: 84, area_b: 84 }  # 강서 vs 고양덕양 · 8억 · 84㎡ (2026-08-22 신규 — dry-run 검증)
+
+# 재시작 실험의 기간과 계속 여부 기준 — docs/prd/2026-12-24-instagram-relaunch.md §6.
+# `python -m scripts.insta_cards.instagram --insights` 가 읽는다. 시작 후에는 바꾸지 않는다
+# (결과를 보고 기준을 옮기면 판정이 의미를 잃는다).
+experiment:
+  start_date: "2027-01-05"
+  end_date: "2027-01-30"
+  judge_date: "2027-02-06"     # 마지막 게시 7일 후
+  min_median_reach: 100        # 게시물당 도달 중앙값(명)
+  min_save_share_rate: 0.01    # (저장+공유) ÷ 도달
+  min_link_clicks: 20          # 기간 누적 프로필 링크 클릭
+  min_passed: 2                # 셋 중 이 개수 이상 충족하면 계속

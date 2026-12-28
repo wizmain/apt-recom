@@ -1,5 +1,15 @@
 # 인스타 데일리 파일럿 런북 (Phase 0)
 
+> **매일 발행은 2026-12-24 에 중단했다.** 74건 중 72건의 도달이 1명이라 노출 복구가 먼저다
+> (`docs/prd/2026-12-24-instagram-relaunch.md`). 아래 "매일 절차"의 1번(요일 배정)은 쓰지 않는다.
+> 2번 이후의 검수·머지·배포 확인·게시 절차는 그대로 유효하다.
+>
+> **성과 확인** — 최근 게시물의 도달·저장·공유와 계속 여부 판정을 출력하고 `reports/insta/insights-log.jsonl` 에
+> 쌓는다. 읽기 전용이며 게시하지 않는다.
+> ```
+> .venv/bin/python -m scripts.insta_cards.instagram --insights
+> ```
+
 - 대상 PRD: `docs/prd/2026-07-24-instagram-daily-content.md`
 - 목적: **운영 가능성·계측 정상성 검증**(2주·14회 수동 발행). 콘텐츠 성과 판정 아님(포맷 단위 관찰만).
 - 도구: `scripts/insta_cards/rotation.py`(리졸버, read-only) + `rotation.yaml`(설정) + 기존 생성기.

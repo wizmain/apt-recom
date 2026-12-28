@@ -4,6 +4,7 @@ import { ContentActions } from "./ContentActions";
 import { DashboardCta } from "./DashboardCta";
 import { EmbedProvider } from "./EmbedContext";
 import { RelatedContent } from "./RelatedContent";
+import { InstagramLink } from "@/components/InstagramLink";
 import { SiteNav } from "@/components/SiteNav";
 import { CandidateCard } from "./sections/CandidateCard";
 import { ComparisonTable } from "./sections/ComparisonTable";
@@ -93,6 +94,7 @@ export function ContentView({
         {post.series === "trade_top" && !embed && <DashboardCta slug={post.slug} />}
         {!embed && <ContentActions slug={post.slug} ctas={ctas} />}
         <RelatedContent currentSlug={post.slug} embed={embed} />
+        {!embed && <InstagramLink placement="content_detail" />}
       </article>
     </EmbedProvider>
   );

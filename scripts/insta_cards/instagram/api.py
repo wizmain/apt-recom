@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import requests
@@ -27,6 +28,8 @@ CAROUSEL_POLL_TIMEOUT = 300
 SUPPORTED_SCHEMA_VERSION = 1
 ASSET_NAME_PATTERN = re.compile(r"^\d{2}-[a-z0-9-]+\.jpg$")
 LOG_PATH = Path("reports/insta/instagram-log.jsonl")
+# 계정 지표는 한 번에 최대 30일까지만 조회된다 — 넘으면 나눠서 더한다.
+ACCOUNT_INSIGHTS_MAX_DAYS = 30
 
 
 class InstagramApiError(RuntimeError):
@@ -302,6 +305,45 @@ class InstagramClient:
     def recent_permalinks(self, limit: int = 25) -> list[dict]:
         data = self._get("/me/media", fields="permalink,caption", limit=str(limit))
         return data.get("data", [])
+
+    # --- 지표 (읽기 전용) ---
+    def fetch_account_profile(self) -> dict:
+        return self._get("/me", fields="username,followers_count,media_count")
+
+    def list_recent_media(self, limit: int) -> list[dict]:
+        data = self._get(
+            "/me/media",
+            fields="id,timestamp,permalink,caption,like_count,comments_count,"
+            "media_product_type",
+            limit=str(limit),
+        )
+        return data.get("data", [])
+
+    def fetch_media_insights(
+        self, media_id: str, metrics: tuple[str, ...]
+    ) -> dict[str, int]:
+        data = self._get(f"/{media_id}/insights", metric=",".join(metrics))
+        return {row["name"]: row["values"][0]["value"] for row in data["data"]}
+
+    def fetch_account_total(self, metric: str, since: datetime, until: datetime) -> int:
+        """기간 합계. 조회 한도(30일)를 넘는 기간은 겹치지 않게 나눠 더한다."""
+        total = 0
+        chunk_start = since
+        while chunk_start < until:
+            chunk_end = min(
+                chunk_start + timedelta(days=ACCOUNT_INSIGHTS_MAX_DAYS), until
+            )
+            data = self._get(
+                f"/{self.user_id}/insights",
+                metric=metric,
+                period="day",
+                metric_type="total_value",
+                since=str(int(chunk_start.timestamp())),
+                until=str(int(chunk_end.timestamp())),
+            )
+            total += sum(row["total_value"]["value"] for row in data["data"])
+            chunk_start = chunk_end
+        return total
 
     def refresh_token(self) -> dict:
         """장기 토큰 갱신 (60일 주기) — 만료 24시간 이후~60일 이내 호출 가능."""
